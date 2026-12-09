@@ -10,6 +10,7 @@ function fetchPordaStoredSettings() {
   });
 }
 
+import { isSiteEnabled } from "../../src/site-filter.js";
 import {
   runObserving,
   settingsUpdate,
@@ -42,7 +43,7 @@ async function runCommon() {
         }
 
         const hostname = window.location.hostname;
-        if (settings.whitelist.includes(hostname)) {
+        if (!isSiteEnabled(hostname, settings)) {
           return
         }
 

@@ -286,7 +286,9 @@ export function getDefaultSettings() {
 
 
     targetClasses: [1],
-    whitelist: []
+    whitelist: [],
+    siteMode: 'all',
+    allowlist: []
 
   }
   return defaultSettings;
@@ -309,6 +311,14 @@ chrome.runtime.onInstalled.addListener((details) => {
         console.log('Default project settings saved');
       });
     } else {
+      // Add settings introduced by newer versions (e.g. siteMode/allowlist) without
+      // touching values the user already chose.
+      const defaults = getDefaultSettings();
+      const missing = Object.keys(defaults).filter((key) => !(key in pordaSettings));
+      if (missing.length) {
+        pordaSettings = { ...defaults, ...pordaSettings };
+        chrome.storage.sync.set({ pordaSettings: pordaSettings });
+      }
       console.log('Stored project settings loaded');
     }
   });

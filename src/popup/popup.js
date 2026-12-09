@@ -1,5 +1,20 @@
+import {
+    SITE_MODE_ALL,
+    SITE_MODE_SELECTED,
+    normalizeSite,
+    hostMatchesEntry,
+    isSiteEnabled,
+} from '../site-filter.js';
+
+// Hostname of the active tab, or "" when it isn't a normal web page (chrome://, new tab, ...).
+let currentHostname = '';
+
 document.addEventListener('DOMContentLoaded', () => {
     loadCheckboxStates();
+
+    document.getElementById('whitelist').addEventListener('change', onSiteToggleChange);
+    document.getElementById('site-mode-selected').addEventListener('change', onSiteModeChange);
+    document.getElementById('allowlist-form').addEventListener('submit', onAllowlistAdd);
 
     // document.getElementById('porda-status').addEventListener('click', saveCheckboxStates);
     // document.getElementById('save').addEventListener('click', saveCheckboxStates);
@@ -7,7 +22,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Attach event listeners to save settings automatically when they change
     document.getElementById('porda-status').addEventListener('change', saveCheckboxStates);
-    document.getElementById('whitelist').addEventListener('change', saveCheckboxStates);
     document.getElementById('male').addEventListener('change', saveCheckboxStates);
     document.getElementById('female').addEventListener('change', saveCheckboxStates);
     // document.getElementById('ads').addEventListener('change', saveCheckboxStates); // Hidden: Ads blocker removed
@@ -97,16 +111,11 @@ function saveCheckboxStates() {
     const accuracyScoreNumber = parseInt(accuracyScore)
     const accuracyScoreNumberVideo = parseInt(accuracyScoreVideo)
 
+    // Site lists are edited by their own handlers (onSiteToggleChange, onAllowlistAdd, ...);
+    // here we only carry the current values along.
     const whitelist = loadedSettings.whitelist || [];
-    const isWhitelisted = document.getElementById('whitelist').checked ? false : true;
-    const hostname = document.getElementById('hostname').textContent.trim();
-    if (isWhitelisted && !whitelist.includes(hostname)) {
-        whitelist.push(hostname);
-    }
-    else if (!isWhitelisted && whitelist.includes(hostname)) {
-        const index = whitelist.indexOf(hostname);
-        whitelist.splice(index, 1);
-    }
+    const allowlist = loadedSettings.allowlist || [];
+    const siteMode = loadedSettings.siteMode || SITE_MODE_ALL;
 
     const pordaSettings = {
         pordaAppStatus: pordaAppStatus,
@@ -139,8 +148,11 @@ function saveCheckboxStates() {
 
 
         targetClasses: targetClasses,
-        whitelist: whitelist
+        whitelist: whitelist,
+        siteMode: siteMode,
+        allowlist: allowlist
     };
+    loadedSettings = pordaSettings;
     //chrome.storage.local
     chrome.storage.sync.set({ pordaSettings: pordaSettings }, () => {
         console.log('Project settings saved');
@@ -192,19 +204,129 @@ function loadCheckboxStates() {
 
 
 
-        // Get the current hostname and load whitelist status
+        // Get the current hostname and load the per-site status
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const currentTab = tabs[0];
-            const hostname = new URL(currentTab.url).hostname;
-            const host = document.getElementById('hostname');
-            host.textContent = hostname;
-
-
-            const whitelist = loadedSettings.whitelist || [];
-            const isWhitelisted = whitelist.includes(hostname);
-            document.getElementById('whitelist').checked = isWhitelisted ? false : true;
+            currentHostname = '';
+            try {
+                const url = new URL(currentTab.url);
+                if (url.protocol === 'http:' || url.protocol === 'https:') {
+                    currentHostname = url.hostname;
+                }
+            } catch (e) {
+                // No URL (e.g. a restricted page) - leave currentHostname empty.
+            }
+            renderSiteSection();
         });
     });
+}
+
+// ---------- Per-site controls ----------
+
+function renderSiteSection() {
+    const isSelectedMode = loadedSettings.siteMode === SITE_MODE_SELECTED;
+
+    document.getElementById('site-mode-selected').checked = isSelectedMode;
+    document.getElementById('allowlist-panel').hidden = !isSelectedMode;
+
+    const siteToggle = document.getElementById('whitelist');
+    const host = document.getElementById('hostname');
+    if (currentHostname) {
+        host.textContent = currentHostname;
+        siteToggle.disabled = false;
+        siteToggle.checked = isSiteEnabled(currentHostname, loadedSettings);
+    } else {
+        host.textContent = 'Not available on this page';
+        siteToggle.disabled = true;
+        siteToggle.checked = false;
+    }
+
+    renderAllowlist();
+}
+
+function renderAllowlist() {
+    const allowlist = loadedSettings.allowlist || [];
+    const list = document.getElementById('allowlist-items');
+    list.replaceChildren();
+
+    allowlist.forEach((entry) => {
+        const item = document.createElement('li');
+
+        const name = document.createElement('span');
+        name.textContent = entry;
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.title = `Remove ${entry}`;
+        remove.addEventListener('click', () => {
+            loadedSettings.allowlist = (loadedSettings.allowlist || []).filter((e) => e !== entry);
+            saveCheckboxStates();
+            renderSiteSection();
+        });
+
+        item.append(name, remove);
+        list.appendChild(item);
+    });
+
+    document.getElementById('allowlist-empty').hidden = allowlist.length > 0;
+}
+
+function onSiteToggleChange(event) {
+    if (!currentHostname) return;
+    const enable = event.target.checked;
+
+    if (loadedSettings.siteMode === SITE_MODE_SELECTED) {
+        const allowlist = loadedSettings.allowlist || [];
+        if (enable) {
+            const entry = normalizeSite(currentHostname);
+            if (entry && !allowlist.includes(entry)) allowlist.push(entry);
+            loadedSettings.allowlist = allowlist;
+        } else {
+            // Remove every entry that covers this host (e.g. "facebook.com" when on m.facebook.com).
+            loadedSettings.allowlist = allowlist.filter((e) => !hostMatchesEntry(currentHostname, e));
+        }
+    } else {
+        const whitelist = loadedSettings.whitelist || [];
+        if (!enable && !whitelist.includes(currentHostname)) {
+            whitelist.push(currentHostname);
+        } else if (enable) {
+            const index = whitelist.indexOf(currentHostname);
+            if (index !== -1) whitelist.splice(index, 1);
+        }
+        loadedSettings.whitelist = whitelist;
+    }
+
+    saveCheckboxStates();
+    renderSiteSection();
+}
+
+function onSiteModeChange(event) {
+    loadedSettings.siteMode = event.target.checked ? SITE_MODE_SELECTED : SITE_MODE_ALL;
+    saveCheckboxStates();
+    renderSiteSection();
+}
+
+function onAllowlistAdd(event) {
+    event.preventDefault();
+    const input = document.getElementById('allowlist-input');
+    const error = document.getElementById('allowlist-error');
+    const entry = normalizeSite(input.value);
+
+    if (!entry) {
+        error.textContent = 'Enter a site like facebook.com';
+        error.hidden = false;
+        return;
+    }
+    error.hidden = true;
+
+    const allowlist = loadedSettings.allowlist || [];
+    if (!allowlist.includes(entry)) allowlist.push(entry);
+    loadedSettings.allowlist = allowlist;
+    input.value = '';
+
+    saveCheckboxStates();
+    renderSiteSection();
 }
 
 function getDefaultSettings() {
@@ -239,7 +361,9 @@ function getDefaultSettings() {
 
 
         targetClasses: [1],
-        whitelist: []
+        whitelist: [],
+        siteMode: 'all',
+        allowlist: []
 
     }
     return defaultSettings;
