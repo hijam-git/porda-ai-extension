@@ -3,6 +3,7 @@ import {
     colorObjectImg,
     bgColorObjectImg,
 } from "./renderBoxImg.js";
+import { rememberCssCoveredImage } from "./unblur-toggle.js";
 let pordaSettings = [];
 const getSenderTabInfo = () => {
     return new Promise((resolve, reject) => {
@@ -292,6 +293,7 @@ const putCover = async (response) => {
                     node.style.filter = "none";
         node.classList.remove("porda-filter");
             node.style.filter = `blur(${blurKernel2}px)`;
+            rememberCssCoveredImage(node, node.style.filter);
             node.dataset.PordaResult = "FullImgBlur";
             node.dataset.PordaCondition = "Detected";
             //console.log("FullImgBlur")

@@ -1,5 +1,6 @@
 import { sendImgForDetection } from "./img-processing.js";
 import { readyVideoElementForProcessing } from "./video-processing.js";
+import { isOwnSrcChange } from "./unblur-toggle.js";
 
 let settignsnode = [];
 let isSiteFacebook = false; // only used for video: on Facebook capture starts on "play"
@@ -40,6 +41,11 @@ export const observeElement = (node) => {
     ////console.log("node Tagname", node.tagName);
 
     if (node.tagName === "IMG") {
+        // Src changes made by PordaAI itself (covering the image, or the user
+        // toggling it with the un-blur button) must not trigger detection again.
+        if (isOwnSrcChange(node)) {
+            return;
+        }
         if (node.dataset?.UnderProcessing === "true") {
             ////console.log("underprocessing")
             return;
