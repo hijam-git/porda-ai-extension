@@ -281,6 +281,7 @@ export function getDefaultSettings() {
 
     isInitiallyImgBlur: true,
     isBlockAllImage:false,
+    showUnblurButton: true,
 
 
 

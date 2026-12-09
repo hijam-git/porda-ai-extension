@@ -1,3 +1,5 @@
+import { rememberOriginalSources, rememberCoveredImage } from "./unblur-toggle.js";
+
 const canvToBlob = (canvas, quality) => {
     const type = "image/jpeg";
 
@@ -24,12 +26,15 @@ let img_ctx = img_canvas.getContext("2d", {
     willReadFrequently: true,
 });
 
-export const replaceImgSrc = (imageNode, newSrc, isBackgroundImg = null) => {
+export const replaceImgSrc = (imageNode, newSrc, isBackgroundImg = null, blob = null) => {
     if (isBackgroundImg) {
         // Replace the background image source
         imageNode.style.backgroundImage = `url("${newSrc}")`;
         //console.log("backgorund generated url", newSrc);
     } else {
+        // Remember the real sources so the image can be un-blurred later.
+        rememberOriginalSources(imageNode);
+
         const srcsetAttributesRegex = /.*srcset.*/; // Regular expression
         const srcAttributesRegex = /.*src.*/; // Regular expression
 
@@ -70,6 +75,8 @@ export const replaceImgSrc = (imageNode, newSrc, isBackgroundImg = null) => {
             imageNode.setAttribute("href", newSrc);
             //console.log("href", newSrc);
         }
+
+        rememberCoveredImage(imageNode, newSrc, blob);
     }
 
   
@@ -157,7 +164,7 @@ export const blurObjectImg = async (
             canvToBlob(img_canvas, imgQuality)
                 .then((blob) => {
                     const blurredImgSrc = URL.createObjectURL(blob);
-                    replaceImgSrc(imageNode, blurredImgSrc, isBackgroundImg);
+                    replaceImgSrc(imageNode, blurredImgSrc, isBackgroundImg, blob);
                     foundnoerror = true;
 
                     img.src = ""; // Ensure the image is unloaded
@@ -432,7 +439,7 @@ export const bgColorObjectImg = async (
                     const bgcolorImgSrc = URL.createObjectURL(blob);
 
                     // Call replaceImgSrc with the generated URL
-                    replaceImgSrc(imageNode, bgcolorImgSrc);
+                    replaceImgSrc(imageNode, bgcolorImgSrc, null, blob);
                     foundnoerror = true;
 
                     // Clean up
@@ -679,7 +686,7 @@ export const colorObjectImg = async (
             canvToBlob(img_canvas, imgQuality)
                 .then((blob) => {
                     const colorImgSrc = URL.createObjectURL(blob);
-                    replaceImgSrc(imageNode, colorImgSrc);
+                    replaceImgSrc(imageNode, colorImgSrc, null, blob);
                     foundnoerror = true;
                     img.src = ""; // Unload the image
                 })

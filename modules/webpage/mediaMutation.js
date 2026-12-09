@@ -7,6 +7,7 @@ import {
     updateSettingInObserveNode,
     updateVariable,
 } from "./observeNode.js";
+import { setUnblurButtonEnabled, shouldShowUnblurButton } from "./unblur-toggle.js";
 
 let mutationObserver;
 
@@ -28,6 +29,7 @@ const settingsUpdateListner = () => {
         if (request.type == "updateSettings") {
             sendResponse({ status: "Settings updated in observer" });
             settingsUpdate(request.updatedSettings);
+            setUnblurButtonEnabled(shouldShowUnblurButton(request.updatedSettings));
 
             updateSettingsImgProcessing(request.updatedSettings);
             updateSettingsVideoProcessing(request.updatedSettings);
