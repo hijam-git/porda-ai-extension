@@ -1,3 +1,4 @@
+import { contentScriptMatches } from "./site-filter.js";
 
 let creating; 
 let offscreenDocumentCreated = false;
@@ -286,7 +287,9 @@ export function getDefaultSettings() {
 
 
     targetClasses: [1],
-    whitelist: []
+    whitelist: [],
+    siteMode: 'all',
+    allowlist: []
 
   }
   return defaultSettings;
@@ -309,6 +312,14 @@ chrome.runtime.onInstalled.addListener((details) => {
         console.log('Default project settings saved');
       });
     } else {
+      // Add settings introduced by newer versions (e.g. siteMode/allowlist) without
+      // touching values the user already chose.
+      const defaults = getDefaultSettings();
+      const missing = Object.keys(defaults).filter((key) => !(key in pordaSettings));
+      if (missing.length) {
+        pordaSettings = { ...defaults, ...pordaSettings };
+        chrome.storage.sync.set({ pordaSettings: pordaSettings });
+      }
       console.log('Stored project settings loaded');
     }
   });
@@ -339,3 +350,63 @@ chrome.runtime.setUninstallURL("https://forms.gle/FsTbNJhFDguk513Q9", () => {
     console.error(`Error setting uninstall URL: ${chrome.runtime.lastError}`);
   }
 });
+
+
+// ---------------------------------------------------------------------------
+// Content script registration
+//
+// The content script is registered here instead of in manifest.json so that in
+// "selected" site mode it is only injected into allowlisted sites and not
+// loaded at all anywhere else. Re-synced whenever the settings change.
+// ---------------------------------------------------------------------------
+const CONTENT_SCRIPT_ID = "porda-content";
+const CONTENT_SCRIPT_FILES = ["scripts/content/content.js"];
+
+async function syncContentScript() {
+  const { pordaSettings } = await chrome.storage.sync.get(["pordaSettings"]);
+  const matches = contentScriptMatches(pordaSettings || getDefaultSettings());
+
+  let existing = [];
+  try {
+    existing = await chrome.scripting.getRegisteredContentScripts({ ids: [CONTENT_SCRIPT_ID] });
+  } catch (e) {
+    // ignore: treated as not registered
+  }
+
+  if (!matches.length) {
+    if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [CONTENT_SCRIPT_ID] });
+    return;
+  }
+
+  const script = {
+    id: CONTENT_SCRIPT_ID,
+    js: CONTENT_SCRIPT_FILES,
+    matches,
+    runAt: "document_start",
+  };
+  if (!existing.length) {
+    await chrome.scripting.registerContentScripts([script]);
+    return;
+  }
+  // Chrome stores matches sorted, so compare sorted copies.
+  const sorted = (list) => JSON.stringify([...(list || [])].sort());
+  if (sorted(existing[0].matches) !== sorted(matches)) {
+    await chrome.scripting.updateContentScripts([script]);
+  }
+}
+
+// Serialize syncs so overlapping calls can't register the same id twice.
+let contentScriptSync = Promise.resolve();
+function queueContentScriptSync() {
+  contentScriptSync = contentScriptSync
+    .then(syncContentScript)
+    .catch((error) => console.error("PordaAI: content script registration failed", error));
+  return contentScriptSync;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "sync" && changes.pordaSettings) queueContentScriptSync();
+});
+chrome.runtime.onInstalled.addListener(queueContentScriptSync);
+chrome.runtime.onStartup.addListener(queueContentScriptSync);
+queueContentScriptSync();

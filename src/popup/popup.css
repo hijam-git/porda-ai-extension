@@ -398,3 +398,63 @@ justify-content: center;
   font-size: 11px;
   color: #666;
 }
+/* ---- Site allowlist ("Only run on sites I choose") ---- */
+.allowlist-panel {
+  margin: 5px;
+}
+.allowlist-form {
+  display: flex;
+  gap: 6px;
+}
+.allowlist-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+}
+.allowlist-form button {
+  padding: 5px 10px;
+  font-size: 12px;
+  border: none;
+  border-radius: 6px;
+  background-color: #00d692;
+  color: #ffffff;
+  cursor: pointer;
+}
+.allowlist-items {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.allowlist-items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.allowlist-items li:nth-child(odd) {
+  background-color: #28a74610;
+}
+.allowlist-items button {
+  border: none;
+  background: none;
+  color: #b00020;
+  font-size: 14px;
+  cursor: pointer;
+}
+.allowlist-hint {
+  margin: 5px;
+  font-size: 11px;
+  color: #666666;
+}
+.allowlist-error {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #b00020;
+}

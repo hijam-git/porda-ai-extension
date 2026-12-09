@@ -31,7 +31,7 @@
         <div class="setting-title">Enable/Disable PordaAi for this website</div>
         <div class="settings-section">
             <!--Settings Section-->
-           
+
             <div class="website-name">
 
                 <label class="switch-small">
@@ -40,7 +40,29 @@
                 </label>
                 <span id="hostname" style="font-size: 13px;margin-left: 5px;" class="hostname-text">Active on this site</span></label>
             </div>
-            
+
+            <hr class="hr-style">
+
+            <div class="website-name">
+                <label class="switch-small">
+                    <input type="checkbox" id="site-mode-selected">
+                    <span class="slider-small"></span>
+                </label>
+                <span style="font-size: 13px;margin-left: 5px;">Only run on sites I choose</span>
+            </div>
+
+            <div id="allowlist-panel" class="allowlist-panel" hidden>
+                <form id="allowlist-form" class="allowlist-form">
+                    <input type="text" id="allowlist-input" placeholder="e.g. facebook.com" autocomplete="off" spellcheck="false">
+                    <button type="submit" id="allowlist-add">Add</button>
+                </form>
+                <div id="allowlist-error" class="allowlist-error" hidden></div>
+                <ul id="allowlist-items" class="allowlist-items"></ul>
+                <div id="allowlist-empty" class="allowlist-hint">No sites yet. PordaAI is inactive everywhere until you add one.</div>
+            </div>
+
+            <div class="allowlist-hint">Reload open tabs to apply site changes.</div>
+
         </div>
 
         <div class="settings-section">
@@ -310,7 +332,7 @@
 
     </div>
  
-    <script src="popup.js"></script>
+    <script type="module" src="popup.js"></script>
 
 
 

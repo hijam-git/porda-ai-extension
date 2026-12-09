@@ -10,6 +10,7 @@ function fetchPordaStoredSettings() {
   });
 }
 
+import { isSiteEnabled } from "../../src/site-filter.js";
 import {
   runObserving,
   settingsUpdate,
@@ -42,7 +43,7 @@ async function runCommon() {
         }
 
         const hostname = window.location.hostname;
-        if (settings.whitelist.includes(hostname)) {
+        if (!isSiteEnabled(hostname, settings)) {
           return
         }
 
@@ -67,6 +68,10 @@ async function runCommon() {
     console.error('Settings error:', error);
   }
 }
+
+// Lets the popup check whether the content script already runs in a tab
+// (it injects it right away when a site is added to the allowlist).
+self.__pordaContentLoaded = true;
 
 runCommon()
 

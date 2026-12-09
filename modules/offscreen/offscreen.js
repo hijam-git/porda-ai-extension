@@ -22,6 +22,8 @@ const offscreenListening = () => {
             case "updateSettings":
                 pordaSettings = request.updatedSettings;
                 delete pordaSettings.whitelist;
+                delete pordaSettings.allowlist;
+                delete pordaSettings.siteMode;
                 updateOffscreenSetting(pordaSettings)
                 sendResponse({ status: "Settings updated in offscreen" });
                 break;
