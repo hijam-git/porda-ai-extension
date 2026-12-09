@@ -7,7 +7,8 @@
 	"permissions": [
 		"storage",
 		"offscreen",
-		"activeTab"
+		"activeTab",
+		"scripting"
 	],
 	"content_security_policy": {
 		"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
@@ -32,19 +33,6 @@
 		"16": "assets/pordaai16.jpg",
 		"32": "assets/pordaai32.jpg"
 	},
-	"content_scripts": [
-		{
-			"js": [
-				"scripts/content/content.js"
-			],
-			"matches": [
-				"https://*/*",
-				"http://*/*"
-			],
-			"type": "module",
-			"run_at": "document_start"
-		}
-	],
 	"web_accessible_resources": [
 		{
 			"resources": [

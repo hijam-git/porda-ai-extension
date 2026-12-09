@@ -69,6 +69,10 @@ async function runCommon() {
   }
 }
 
+// Lets the popup check whether the content script already runs in a tab
+// (it injects it right away when a site is added to the allowlist).
+self.__pordaContentLoaded = true;
+
 runCommon()
 
 function insertStyle() {

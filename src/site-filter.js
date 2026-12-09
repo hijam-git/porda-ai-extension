@@ -52,3 +52,22 @@ export function isSiteEnabled(hostname, settings) {
     }
     return !(settings.whitelist || []).includes(hostname);
 }
+
+// Match patterns for registering the content script.
+//   "all"      -> every http(s) page (same as the old manifest entry); the
+//                 exclusion list is still checked inside the content script.
+//   "selected" -> only allowlisted sites and their subdomains. An empty list
+//                 gives [], meaning: don't register the content script at all.
+export const ALL_SITES_PATTERNS = ["http://*/*", "https://*/*"];
+
+export function contentScriptMatches(settings) {
+    if (!settings || settings.siteMode !== SITE_MODE_SELECTED) return ALL_SITES_PATTERNS.slice();
+    const patterns = [];
+    for (const entry of settings.allowlist || []) {
+        if (!entry) continue;
+        patterns.push(`*://${entry}/*`);
+        // IP addresses have no subdomains, and "*.1.2.3.4" is not a valid pattern.
+        if (!/^\d+\.\d+\.\d+\.\d+$/.test(entry)) patterns.push(`*://*.${entry}/*`);
+    }
+    return patterns;
+}

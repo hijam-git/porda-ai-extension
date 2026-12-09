@@ -8,6 +8,7 @@ import {
 
 // Hostname of the active tab, or "" when it isn't a normal web page (chrome://, new tab, ...).
 let currentHostname = '';
+let currentTabId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     loadCheckboxStates();
@@ -154,8 +155,9 @@ function saveCheckboxStates() {
     };
     loadedSettings = pordaSettings;
     //chrome.storage.local
-    chrome.storage.sync.set({ pordaSettings: pordaSettings }, () => {
+    return new Promise((resolve) => chrome.storage.sync.set({ pordaSettings: pordaSettings }, () => {
         console.log('Project settings saved');
+        resolve();
 
         // Send message to offscreen with updated settings
         chrome.runtime.sendMessage({ type: "updateSettings", updatedSettings: pordaSettings })
@@ -166,7 +168,7 @@ function saveCheckboxStates() {
                 console.error('Error sending message to offscreen', error);
             });
 
-    });
+    }));
 }
 
 function loadCheckboxStates() {
@@ -208,6 +210,7 @@ function loadCheckboxStates() {
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const currentTab = tabs[0];
             currentHostname = '';
+            currentTabId = currentTab ? currentTab.id : null;
             try {
                 const url = new URL(currentTab.url);
                 if (url.protocol === 'http:' || url.protocol === 'https:') {
@@ -272,7 +275,7 @@ function renderAllowlist() {
     document.getElementById('allowlist-empty').hidden = allowlist.length > 0;
 }
 
-function onSiteToggleChange(event) {
+async function onSiteToggleChange(event) {
     if (!currentHostname) return;
     const enable = event.target.checked;
 
@@ -297,8 +300,31 @@ function onSiteToggleChange(event) {
         loadedSettings.whitelist = whitelist;
     }
 
-    saveCheckboxStates();
+    const saved = saveCheckboxStates();
     renderSiteSection();
+
+    // Newly allowed site: start PordaAI in this tab now instead of after a reload.
+    if (enable && loadedSettings.siteMode === SITE_MODE_SELECTED) {
+        await saved;
+        await startInCurrentTab();
+    }
+}
+
+async function startInCurrentTab() {
+    if (currentTabId == null) return;
+    try {
+        const [probe] = await chrome.scripting.executeScript({
+            target: { tabId: currentTabId },
+            func: () => !!self.__pordaContentLoaded,
+        });
+        if (probe && probe.result) return;
+        await chrome.scripting.executeScript({
+            target: { tabId: currentTabId },
+            files: ['scripts/content/content.js'],
+        });
+    } catch (e) {
+        console.warn('PordaAI: could not start on this tab', e);
+    }
 }
 
 function onSiteModeChange(event) {
